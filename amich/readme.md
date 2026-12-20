@@ -2,4 +2,4 @@
 
 Here is the link with tasks: https://adventofcode.com/
 
-1. Day 1: Dusty Shed
+- [ ] Day 1: Dusty Shed
