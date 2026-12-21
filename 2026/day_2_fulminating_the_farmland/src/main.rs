@@ -26,15 +26,7 @@ fn main() {
         .copied()
         .collect();
 
-    // println!("{:?}", char_idx_map);
-    let mut pos: u8 = 0;
-    let mut distance: u32 = 0;
-    for dest in &int_program {
-        let delta = (dest + N - pos - 1) % N + 1; // dest + n prevents overflow due to negatives.
-        // println!("{}, {}, {}", pos_idx, dest_idx, increment);
-        pos = *dest;
-        distance = distance + delta as u32
-    }
+    let distance = get_distance(&int_program);
     println!("{}", distance);
 }
 
@@ -46,4 +38,16 @@ fn get(c: &char) -> Option<&u8> {
         }
     }
     None
+}
+
+fn get_distance(program: &Vec<u8>) -> u32 {
+    let mut pos: u8 = 0;
+    let mut distance: u32 = 0;
+    for dest in program {
+        let delta = (dest + N - pos - 1) % N + 1; // dest + n prevents overflow due to negatives.
+        // println!("{}, {}, {}", pos_idx, dest_idx, increment);
+        pos = *dest;
+        distance = distance + delta as u32
+    }
+    distance
 }
