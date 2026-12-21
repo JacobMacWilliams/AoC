@@ -26,7 +26,7 @@ fn main() {
         .copied()
         .collect();
 
-    let distance = get_distance(&int_program);
+    let distance = get_total_distance(&int_program);
     println!("{}", distance);
 }
 
@@ -40,14 +40,18 @@ fn get(c: &char) -> Option<&u8> {
     None
 }
 
-fn get_distance(program: &Vec<u8>) -> u32 {
+fn get_total_distance(program: &Vec<u8>) -> u32 {
     let mut pos: u8 = 0;
     let mut distance: u32 = 0;
     for dest in program {
-        let delta = (dest + N - pos - 1) % N + 1; // dest + n prevents overflow due to negatives.
+        let delta = metric(pos, *dest);
         // println!("{}, {}, {}", pos_idx, dest_idx, increment);
         pos = *dest;
         distance = distance + delta as u32
     }
     distance
+}
+
+fn metric(x: u8, y: u8) -> u8 {
+    (y + N - x - 1) % N + 1 // dest + n prevents overflow due to negatives.
 }
