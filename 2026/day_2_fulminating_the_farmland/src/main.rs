@@ -1,39 +1,49 @@
-use std::collections::HashMap;
 use std::fs;
+// Using an array instead of a hash map to avoid heap allocation.
+const CHAR_IDX_MAP: [(char, u8); 6] = [
+    ('r', 0u8),
+    ('o', 1u8),
+    ('y', 2u8),
+    ('g', 3u8),
+    ('b', 4u8),
+    ('v', 5u8),
+];
+
+const N: u8 = CHAR_IDX_MAP.len() as u8;
+
 fn main() {
-    let char_idx_map: HashMap<char, u32> = "roygbv"
-        .chars()
-        .enumerate()
-        .map(|(i, c)| (c, i as u32))
-        .collect();
-
-    let n = char_idx_map.len() as u32;
-
-    // Mapping in the coming loop is more efficient, but this is
-    // much easier to follow.
+    // Mapping in the for loop is more efficient, but this is
+    // easier to follow.
     let char_program: Vec<char> = fs::read_to_string("input.txt")
         .expect("The file input.txt should be present.")
         .trim()
         .chars()
         .collect();
 
-    let int_program: Vec<u32> = char_program
+    let int_program: Vec<u8> = char_program
         .iter()
-        .map(|c| {
-            char_idx_map
-                .get(&c)
-                .copied()
-                .expect("All chars should be present in the string 'roygbv'.")
-        })
+        .map(|c1| get(c1).unwrap())
+        .copied()
         .collect();
+
     // println!("{:?}", char_idx_map);
-    let mut pos: u32 = 0;
+    let mut pos: u8 = 0;
     let mut distance: u32 = 0;
     for dest in &int_program {
-        let increment = (dest + n - pos - 1) % n + 1; // dest + n prevents overflow due to negatives.
+        let delta = (dest + N - pos - 1) % N + 1; // dest + n prevents overflow due to negatives.
         // println!("{}, {}, {}", pos_idx, dest_idx, increment);
         pos = *dest;
-        distance = distance + increment
+        distance = distance + delta as u32
     }
     println!("{}", distance);
+}
+
+// Mirroring the get interface of a HashMap.
+fn get(c: &char) -> Option<&u8> {
+    for (c_w, i) in CHAR_IDX_MAP.iter() {
+        if c == c_w {
+            return Some(&i);
+        }
+    }
+    None
 }
