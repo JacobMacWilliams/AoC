@@ -20,14 +20,16 @@ fn main() {
         .chars()
         .collect();
 
-    let int_program: Vec<u8> = char_program
+    let mut int_program: Vec<u8> = char_program
         .iter()
         .map(|c1| get(c1).unwrap())
         .copied()
         .collect();
 
     let distance = get_total_distance(&int_program);
-    println!("{}", distance);
+    let max_distance = get_maximum_distance(&mut int_program);
+    println!("{distance}");
+    println!("{max_distance}");
 }
 
 // Mirroring the get interface of a HashMap.
@@ -40,7 +42,7 @@ fn get(c: &char) -> Option<&u8> {
     None
 }
 
-fn get_total_distance(program: &Vec<u8>) -> u32 {
+fn get_total_distance(program: &[u8]) -> u32 {
     let mut pos: u8 = 0;
     let mut distance: u32 = 0;
     for dest in program {
@@ -50,6 +52,12 @@ fn get_total_distance(program: &Vec<u8>) -> u32 {
         distance = distance + delta as u32
     }
     distance
+}
+
+fn get_maximum_distance(program: &mut Vec<u8>) -> u32 {
+    program.sort_by_key(|a| -(metric(0, *a) as i8));
+    println!("{:?}", program);
+    get_total_distance(program)
 }
 
 fn metric(x: u8, y: u8) -> u8 {
