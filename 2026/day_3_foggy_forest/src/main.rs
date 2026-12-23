@@ -30,19 +30,11 @@ fn main() {
 }
 
 fn encodes_square(square: &Square, lines: &[&str]) -> bool {
-    let top_left = get_char(&square.top_left, lines);
-    let bottom_right = get_char(&square.bottom_right, lines);
-
-    let top_right = get_char(
-        &square.top_left.translate(&Vector(square.width(), 0)),
-        lines,
-    );
-
-    let bottom_left = get_char(
-        &square.top_left.translate(&Vector(0, square.height())),
-        lines,
-    );
-
+    let points = square.get_points();
+    let top_left = get_char(&points[0], lines);
+    let top_right = get_char(&points[1], lines);
+    let bottom_right = get_char(&points[2], lines);
+    let bottom_left = get_char(&points[3], lines);
     top_left == '#' && bottom_right == '#' && bottom_left == '#' && top_right == '#'
 }
 
@@ -119,6 +111,7 @@ impl Iterator for Raster {
 struct Square {
     top_left: Point,
     bottom_right: Point,
+    rotation: i32,
 }
 
 impl Square {
@@ -126,6 +119,7 @@ impl Square {
         Self {
             top_left: Point(x1, y1),
             bottom_right: Point(x2, y2),
+            rotation: 0,
         }
     }
 
@@ -141,7 +135,16 @@ impl Square {
         Self {
             top_left: self.top_left.translate(vector),
             bottom_right: self.bottom_right.translate(vector),
+            rotation: self.rotation,
         }
+    }
+
+    fn get_points(&self) -> [Point; 4] {
+        let top_left = self.top_left;
+        let top_right = self.top_left.translate(&Vector(self.width(), 0));
+        let bottom_right = self.bottom_right;
+        let bottom_left = self.bottom_right.translate(&Vector(-self.width(), 0));
+        [top_left, top_right, bottom_right, bottom_left]
     }
 }
 
