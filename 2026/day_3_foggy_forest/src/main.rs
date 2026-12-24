@@ -17,11 +17,20 @@ fn main() {
     let mut square_count = 0;
 
     for size in 1..height {
+        println!("{size}");
         let raster = Raster::new(width as i32, height as i32, size as i32);
 
         for square in raster {
-            if encodes_square(&square, &lines) {
-                square_count += 1;
+            let mut pivot_square = square;
+            loop {
+                if encodes_square(&pivot_square, &lines) {
+                    square_count += 1;
+                }
+                pivot_square = pivot_square.rotate(); // rotate for next iteration.
+                if pivot_square.rotation == 0 {
+                    // 360 deg spin complete.
+                    break;
+                }
             }
         }
     }
@@ -139,11 +148,23 @@ impl Square {
         }
     }
 
+    fn rotate(&self) -> Self {
+        Self {
+            top_left: self.top_left,
+            bottom_right: self.bottom_right,
+            rotation: (self.rotation + 1) % self.width(),
+        }
+    }
+
     fn get_points(&self) -> [Point; 4] {
-        let top_left = self.top_left;
-        let top_right = self.top_left.translate(&Vector(self.width(), 0));
-        let bottom_right = self.bottom_right;
-        let bottom_left = self.bottom_right.translate(&Vector(-self.width(), 0));
+        let top_left = self.top_left.translate(&Vector(self.rotation, 0));
+        let top_right = self
+            .top_left
+            .translate(&Vector(self.width(), self.rotation));
+        let bottom_right = self.bottom_right.translate(&Vector(-self.rotation, 0));
+        let bottom_left = self
+            .bottom_right
+            .translate(&Vector(-self.width(), -self.rotation));
         [top_left, top_right, bottom_right, bottom_left]
     }
 }
