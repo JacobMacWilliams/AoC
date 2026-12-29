@@ -20,8 +20,12 @@ impl<T: Default + Copy, const N: usize> Matrix<T, N> {
         self.height * col + row
     }
 
-    fn get(&self, row: usize, col: usize) -> Option<&T> {
+    pub fn get(&self, row: usize, col: usize) -> Option<&T> {
         self.data.get(self.get_idx(row, col))
+    }
+
+    pub fn dim(&self) -> (usize, usize) {
+        (self.height, self.width)
     }
 
     fn get_mut(&mut self, row: usize, col: usize) -> Option<&mut T> {
@@ -29,7 +33,7 @@ impl<T: Default + Copy, const N: usize> Matrix<T, N> {
         self.data.get_mut(idx)
     }
 
-    fn set(&mut self, row: usize, col: usize, val: T) {
+    pub fn set(&mut self, row: usize, col: usize, val: T) {
         if let Some(ptr) = self.get_mut(row, col) {
             *ptr = val;
         }
