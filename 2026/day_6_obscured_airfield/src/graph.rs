@@ -2,14 +2,33 @@ use std::collections::hash_map::{Iter, Keys};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 
+/// Records whether a node is adjacent to an already visited node and, if so,
+/// the step at which a neighbour was most recently visited.
+///
+/// The derived ordering is `Unmarked < Marked(1) < Marked(2) < ...`, so taking
+/// the minimum prefers the node whose neighbourhood was visited least recently.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AdjacencyMarker {
+    #[default]
+    Unmarked,
+    Marked(usize),
+}
+
+#[derive(Default)]
+pub struct Node {
+    edges: HashSet<i32>,
+    marker: AdjacencyMarker,
+}
+
 pub struct Graph {
-    data: HashMap<i32, HashSet<i32>>,
+    data: HashMap<i32, Node>,
 }
 
 impl Graph {
     pub fn new() -> Self {
-        let map: HashMap<i32, HashSet<i32>> = HashMap::new();
-        Graph { data: map }
+        Graph {
+            data: HashMap::new(),
+        }
     }
 
     // Since insert is always symmetric k being present as a key
@@ -19,7 +38,17 @@ impl Graph {
     }
 
     pub fn get(&self, k: i32) -> Option<&HashSet<i32>> {
-        self.data.get(&k)
+        self.data.get(&k).map(|node| &node.edges)
+    }
+
+    pub fn get_marker(&self, k: i32) -> Option<AdjacencyMarker> {
+        self.data.get(&k).map(|node| node.marker)
+    }
+
+    pub fn mark(&mut self, k: i32, step: usize) {
+        if let Some(node) = self.data.get_mut(&k) {
+            node.marker = AdjacencyMarker::Marked(step);
+        }
     }
 
     pub fn get_degree(&self, k: i32) -> Option<usize> {
@@ -45,11 +74,11 @@ impl Graph {
         k_connects_v || v_connects_k
     }
 
-    pub fn keys(&self) -> Keys<'_, i32, HashSet<i32>> {
+    pub fn keys(&self) -> Keys<'_, i32, Node> {
         self.data.keys()
     }
 
-    pub fn iter(&self) -> Iter<'_, i32, HashSet<i32>> {
+    pub fn iter(&self) -> Iter<'_, i32, Node> {
         self.data.iter()
     }
 
@@ -59,6 +88,7 @@ impl Graph {
         SpiralIter {
             graph: self,
             node_id: corner_id,
+            step: 0,
         }
     }
 
@@ -96,29 +126,21 @@ impl Graph {
     // replicates the hashset interface
     fn remove(&mut self, k: i32, v: i32) -> bool {
         match self.data.get_mut(&k) {
-            Some(set) => set.remove(&v),
+            Some(node) => node.edges.remove(&v),
             None => false,
         }
     }
     // convenience method
     // replicates the hashset interface
     fn insert(&mut self, k: i32, v: i32) -> bool {
-        match self.data.get_mut(&k) {
-            Some(set) => set.insert(v),
-            None => {
-                let mut set = HashSet::new();
-                set.insert(v);
-                if let Some(_) = self.data.insert(k, set) {
-                    return false;
-                }
-                true
-            }
-        }
+        self.data.entry(k).or_default().edges.insert(v)
     }
 
     fn get_corner(&self) -> Option<i32> {
+        // smallest id so the starting corner does not depend on hash order
         self.keys()
-            .find(|id| self.get_degree(**id) == Some(2))
+            .filter(|id| self.get_degree(**id) == Some(2))
+            .min()
             .copied()
     }
 }
@@ -126,18 +148,36 @@ impl Graph {
 pub struct SpiralIter<'a> {
     graph: &'a mut Graph,
     node_id: Option<i32>,
+    step: usize,
 }
 impl SpiralIter<'_> {
     fn advance(&mut self, edges: &HashSet<i32>) {
+        self.step += 1;
+
+        // Degree alone ties on the step after each corner: the node beside us
+        // in the next ring has lost a connection to the side we just walked.
+        // That node was marked most recently, so the marker breaks the tie.
+        // The id is a last resort (e.g. the very first step) to stay
+        // independent of hash order.
+        //
+        // This must be chosen before the current node marks its neighbours,
+        // otherwise every candidate would carry the same marker.
         let next_id = edges
             .iter()
-            .min_by_key(|id| self.graph.get_degree(**id).unwrap_or(usize::MAX))
+            .min_by_key(|id| {
+                (
+                    self.graph.get_degree(**id).unwrap_or(usize::MAX),
+                    self.graph.get_marker(**id).unwrap_or_default(),
+                    **id,
+                )
+            })
             .copied();
 
         let current_id = self.node_id.unwrap();
 
         for id in edges {
             self.graph.symmetric_remove(current_id, *id);
+            self.graph.mark(*id, self.step);
         }
 
         self.node_id = next_id;
@@ -210,5 +250,39 @@ mod tests {
             count += 1
         }
         assert_eq!(count, 3);
+    }
+
+    #[test]
+    fn test_marker_ordering() {
+        assert!(AdjacencyMarker::Unmarked < AdjacencyMarker::Marked(0));
+        assert!(AdjacencyMarker::Marked(1) < AdjacencyMarker::Marked(2));
+    }
+
+    // Builds a size x size grid graph with ids row * size + col.
+    fn grid_graph(size: i32) -> Graph {
+        let mut graph = Graph::new();
+        for row in 0..size {
+            for col in 0..size {
+                let id = row * size + col;
+                if col + 1 < size {
+                    graph.symmetric_insert(id, id + 1);
+                }
+                if row + 1 < size {
+                    graph.symmetric_insert(id, id + size);
+                }
+            }
+        }
+        graph
+    }
+
+    #[test]
+    fn test_spiral_iterator_ends_in_center() {
+        for size in [3, 5, 7, 41] {
+            let mut graph = grid_graph(size);
+            let order: Vec<i32> = graph.spiral_iter().collect();
+            assert_eq!(order.len(), (size * size) as usize);
+            let center = (size / 2) * size + size / 2;
+            assert_eq!(*order.last().unwrap(), center);
+        }
     }
 }
